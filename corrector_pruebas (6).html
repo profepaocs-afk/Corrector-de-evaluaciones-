@@ -1,0 +1,978 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Corrector de Pruebas — Altair</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<style>
+  :root {
+    --bg:#ffffff;--bg2:#f5f5f3;--bg3:#eeede8;
+    --text:#1a1a1a;--text2:#6b6b6b;--text3:#aaa;
+    --border:rgba(0,0,0,0.12);--border2:rgba(0,0,0,0.22);
+    --radius:10px;--radius-lg:14px;
+    --blue:#185FA5;--blue-bg:#E6F1FB;--blue-text:#0C447C;
+    --green:#1D9E75;--green-bg:#E1F5EE;--green-text:#0F6E56;
+    --red:#E24B4A;--red-bg:#FCEBEB;--red-text:#A32D2D;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg3);color:var(--text);min-height:100vh;}
+  .app{max-width:480px;margin:0 auto;background:var(--bg3);min-height:100vh;}
+  .screen{display:none;padding:1rem;padding-bottom:3rem;}
+  .screen.active{display:block;}
+  .header{display:flex;align-items:center;gap:10px;padding:1rem;background:var(--bg);border-bottom:0.5px solid var(--border);margin:-1rem -1rem 1rem -1rem;position:sticky;top:0;z-index:10;}
+  .header h2{font-size:16px;font-weight:600;}
+  .back-btn{background:none;border:none;cursor:pointer;color:var(--text2);font-size:22px;padding:2px 6px;border-radius:6px;}
+  .card{background:var(--bg);border:0.5px solid var(--border);border-radius:var(--radius-lg);padding:1rem 1.25rem;margin-bottom:10px;}
+  .btn{display:block;width:100%;padding:13px;border:0.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);cursor:pointer;font-size:15px;font-weight:500;color:var(--text);text-align:center;margin-bottom:8px;}
+  .btn:active{background:var(--bg2);}
+  .btn.primary{background:var(--text);color:var(--bg);border-color:var(--text);}
+  .btn.primary:active{opacity:0.85;}
+  .btn.blue{background:var(--blue);color:var(--blue-bg);border-color:var(--blue-text);}
+  .btn.green{background:var(--green);color:var(--green-bg);border-color:var(--green-text);}
+  .label{font-size:13px;color:var(--text2);margin-bottom:5px;margin-top:4px;}
+  input[type=text],input[type=number],select{width:100%;padding:10px 12px;border:0.5px solid var(--border2);border-radius:var(--radius);font-size:15px;background:var(--bg);color:var(--text);margin-bottom:12px;outline:none;}
+  input:focus,select:focus{border-color:var(--blue);box-shadow:0 0 0 2px rgba(24,95,165,0.15);}
+  .alt-btns{display:flex;gap:8px;}
+  .alt-btn{flex:1;padding:12px 4px;border:1.5px solid var(--border2);border-radius:var(--radius);background:var(--bg2);cursor:pointer;font-size:16px;font-weight:600;color:var(--text2);user-select:none;-webkit-touch-callout:none;}
+  .alt-btn:active{opacity:0.75;}
+  .alt-btn:focus{outline:none;}
+  .alt-btn.selected{background:var(--blue);color:var(--blue-bg);border-color:var(--blue-text);}
+  .alt-btn.omr-detected{background:var(--bg2);color:var(--text2);border-color:var(--border2);}
+  .alt-btn.omr-detected.selected{background:var(--blue);color:var(--blue-bg);border-color:var(--blue-text);}
+  .pill{display:inline-block;font-size:12px;padding:3px 10px;border-radius:100px;font-weight:600;}
+  .pill.ok{background:var(--green-bg);color:var(--green-text);}
+  .pill.bad{background:var(--red-bg);color:var(--red-text);}
+  .stat{text-align:center;padding:1rem;}
+  .stat .num{font-size:28px;font-weight:600;}
+  .stat .sub{font-size:12px;color:var(--text2);margin-top:4px;}
+  .nota-grande{font-size:56px;font-weight:700;text-align:center;padding:1rem 0;}
+  .sep{border:none;border-top:0.5px solid var(--border);margin:12px 0;}
+  .section-title{font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:10px;}
+  .q-indicator{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex-shrink:0;}
+  .q-indicator.ok{background:var(--green-bg);color:var(--green-text);}
+  .q-indicator.bad{background:var(--red-bg);color:var(--red-text);}
+  .bar-bg{background:var(--bg2);border-radius:4px;height:9px;overflow:hidden;margin-top:4px;}
+  .bar-fill{height:9px;border-radius:4px;}
+  .video-wrap{position:relative;margin-bottom:12px;}
+  #omr-video{width:100%;border-radius:var(--radius-lg);display:block;}
+  #omr-overlay{position:absolute;top:0;left:0;width:100%;height:100%;border-radius:var(--radius-lg);pointer-events:none;}
+  .qr-box{border:2px dashed var(--border2);border-radius:var(--radius-lg);padding:2.5rem 1rem;text-align:center;color:var(--text2);margin-bottom:1rem;cursor:pointer;background:var(--bg);}
+  .tab-row{display:flex;gap:4px;margin-bottom:1rem;}
+  .tab-btn{flex:1;padding:9px;border:0.5px solid var(--border2);border-radius:var(--radius);background:var(--bg);cursor:pointer;font-size:13px;font-weight:500;color:var(--text2);}
+  .tab-btn.active{background:var(--text);color:var(--bg);border-color:var(--text);}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px;}
+  .omr-tip{background:var(--blue-bg);border:0.5px solid var(--blue-text);border-radius:var(--radius);padding:10px 12px;font-size:13px;color:var(--blue-text);margin-bottom:12px;line-height:1.5;}
+  .conf-bar{height:6px;border-radius:3px;margin-top:3px;}
+  #captura-preview{width:100%;border-radius:var(--radius);margin-bottom:10px;display:none;}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- HOME -->
+<div id="screen-home" class="screen active" style="padding-top:2rem;">
+  <div style="text-align:center;margin-bottom:2rem;">
+    <div style="font-size:52px;margin-bottom:8px;">📋</div>
+    <h1 style="font-size:22px;font-weight:700;margin-bottom:4px;">Corrector de pruebas</h1>
+    <p style="font-size:14px;color:var(--text2);">Colegio Altair de Batuco</p>
+  </div>
+  <button class="btn primary" onclick="go('screen-nueva-prueba')">＋ Crear nueva prueba</button>
+  <button class="btn" onclick="go('screen-corregir-inicio')">📷 Corregir prueba (escanear hoja)</button>
+  <button class="btn" onclick="go('screen-estadisticas')">📊 Estadísticas del curso</button>
+  <button class="btn" onclick="go('screen-historial')">🕘 Historial de correcciones</button>
+  <p style="font-size:12px;color:var(--text3);text-align:center;margin-top:1.5rem;">💾 Los datos se guardan automáticamente en este dispositivo</p>
+  <button style="background:none;border:none;color:var(--text3);font-size:12px;width:100%;cursor:pointer;padding:8px;text-decoration:underline;" onclick="borrarTodo()">Borrar todos los datos guardados</button>
+</div>
+
+<!-- CREAR PRUEBA -->
+<div id="screen-nueva-prueba" class="screen">
+  <div class="header">
+    <button class="back-btn" onclick="go('screen-home')">←</button>
+    <h2>Nueva prueba</h2>
+  </div>
+  <div class="label">Nombre de la prueba</div>
+  <input type="text" id="np-nombre" placeholder="Ej: Evaluación Matemáticas U2">
+  <div class="label">Asignatura</div>
+  <input type="text" id="np-asignatura" placeholder="Ej: Matemáticas">
+  <div class="label">Curso</div>
+  <input type="text" id="np-curso" placeholder="Ej: 5° Básico A">
+  <div class="label">N° de preguntas</div>
+  <input type="number" id="np-npreguntas" min="1" max="40" value="20" onchange="renderPauta()">
+  <div class="grid2">
+    <div><div class="label">Nota mínima aprobación</div><input type="number" id="np-nota-min" min="1" max="7" step="0.1" value="4.0" style="margin-bottom:0;"></div>
+    <div><div class="label">Nota máxima</div><input type="number" id="np-nota-max" min="5" max="7" step="0.1" value="7.0" style="margin-bottom:0;"></div>
+  </div>
+  <div class="sep"></div>
+  <div class="section-title">Pauta de respuestas correctas</div>
+  <div id="pauta-container"></div>
+  <button class="btn primary" style="margin-top:8px;" onclick="crearPrueba()">Guardar y generar hoja</button>
+</div>
+
+<!-- HOJA GENERADA -->
+<div id="screen-qr-generado" class="screen">
+  <div class="header">
+    <button class="back-btn" onclick="go('screen-home')">←</button>
+    <h2>Prueba creada ✓</h2>
+  </div>
+  <div class="card" style="text-align:center;">
+    <div class="label" style="margin-bottom:8px;">Código QR de la pauta</div>
+    <div id="qr-output" style="display:flex;justify-content:center;margin-bottom:8px;"></div>
+    <p style="font-size:11px;color:var(--text3);" id="qr-label"></p>
+  </div>
+  <div class="card" id="resumen-prueba-creada"></div>
+  <button class="btn" onclick="imprimirHoja()">🖨 Imprimir hoja de respuestas OMR</button>
+  <button class="btn primary" onclick="go('screen-corregir-inicio')">Ir a corregir →</button>
+</div>
+
+<!-- CORREGIR INICIO -->
+<div id="screen-corregir-inicio" class="screen">
+  <div class="header">
+    <button class="back-btn" onclick="go('screen-home')">←</button>
+    <h2>Corregir prueba</h2>
+  </div>
+  <div class="tab-row">
+    <button class="tab-btn active" id="tab-omr" onclick="switchTab('omr')">📷 Escanear hoja</button>
+    <button class="tab-btn" id="tab-manual" onclick="switchTab('manual')">📋 Manual</button>
+  </div>
+
+  <!-- PANEL OMR -->
+  <div id="panel-omr">
+    <div class="omr-tip">
+      <strong>Paso 1:</strong> Escanea el QR de la prueba<br>
+      <strong>Paso 2:</strong> Ingresa el nombre del alumno<br>
+      <strong>Paso 3:</strong> Escanea la hoja respondida
+    </div>
+    <!-- PASO 1: QR -->
+    <div id="omr-paso1">
+      <div class="label" style="font-weight:600;">Paso 1 — Identificar prueba</div>
+      <div class="qr-box" onclick="iniciarCamaraQR()" id="qr-scan-box">
+        <span style="font-size:44px;display:block;margin-bottom:8px;">🔳</span>
+        <p style="font-size:14px;font-weight:600;">Escanear QR de la prueba</p>
+        <p style="font-size:12px;margin-top:4px;">Apunta al QR impreso en la hoja</p>
+      </div>
+      <div id="video-qr-container" style="display:none;">
+        <div class="video-wrap">
+          <video id="qr-video" autoplay playsinline style="width:100%;border-radius:var(--radius-lg);display:block;"></video>
+        </div>
+        <canvas id="qr-canvas-scan" style="display:none;"></canvas>
+        <p style="font-size:13px;color:var(--text2);text-align:center;margin-bottom:8px;" id="scan-status">🔍 Buscando QR...</p>
+        <button class="btn" onclick="detenerCamaraQR()">✕ Cancelar</button>
+      </div>
+      <div class="label" style="margin-top:8px;">— o selecciona manualmente —</div>
+      <select id="select-prueba-omr" onchange="seleccionarPruebaOMR()">
+        <option value="">— Elige una prueba —</option>
+      </select>
+    </div>
+    <!-- PASO 2: NOMBRE -->
+    <div id="omr-paso2" style="display:none;">
+      <div class="card" id="omr-prueba-info"></div>
+      <div class="label" style="font-weight:600;">Paso 2 — Nombre del alumno</div>
+      <input type="text" id="omr-nombre-alumno" placeholder="Ej: Juan Pérez">
+      <button class="btn primary" onclick="irPaso3()">Continuar → Escanear hoja</button>
+      <button class="btn" onclick="resetOmrPaso1()">← Cambiar prueba</button>
+    </div>
+    <!-- PASO 3: OMR -->
+    <div id="omr-paso3" style="display:none;">
+      <div class="label" style="font-weight:600;">Paso 3 — Escanear hoja respondida</div>
+      <div class="omr-tip">Coloca la hoja sobre una superficie plana con buena luz. Encuadra todos los marcadores negros de esquina dentro de la cámara.</div>
+      <button class="btn green" onclick="iniciarCamaraOMR()" id="omr-start-btn">📷 Activar cámara</button>
+      <div id="video-omr-container" style="display:none;">
+        <div class="video-wrap">
+          <video id="omr-video" autoplay playsinline></video>
+          <canvas id="omr-overlay"></canvas>
+        </div>
+        <canvas id="omr-canvas" style="display:none;"></canvas>
+        <p style="font-size:13px;color:var(--text2);text-align:center;margin:8px 0;" id="omr-status">Buscando hoja...</p>
+        <button class="btn primary" onclick="capturarOMR()" id="omr-capture-btn" style="display:none;">📸 Capturar y procesar</button>
+        <button class="btn" onclick="detenerCamaraOMR()">✕ Cancelar</button>
+      </div>
+      <button class="btn" onclick="irPaso2Manual()" style="margin-top:4px;">✏️ Ingresar respuestas manualmente</button>
+      <button class="btn" onclick="resetOmrPaso1()">← Volver</button>
+    </div>
+    <!-- PASO 4: REVISAR DETECCIÓN -->
+    <div id="omr-paso4" style="display:none;">
+      <div class="label" style="font-weight:600;">Paso 4 — Revisar respuestas detectadas</div>
+      <div class="omr-tip">Verifica que las respuestas detectadas sean correctas. Toca para corregir si hay algún error.</div>
+      <img id="captura-preview" alt="Captura OMR">
+      <div id="omr-respuestas-container"></div>
+      <button class="btn primary" onclick="confirmarOMR()">✓ Confirmar y calcular nota</button>
+      <button class="btn" onclick="resetOmrPaso3()">🔄 Volver a escanear</button>
+    </div>
+  </div>
+
+  <!-- PANEL MANUAL -->
+  <div id="panel-manual" style="display:none;">
+    <div class="label">Selecciona una prueba guardada</div>
+    <select id="select-prueba" onchange="seleccionarPruebaManual()">
+      <option value="">— Elige una prueba —</option>
+    </select>
+    <div id="prueba-cargada-manual" style="display:none;">
+      <div class="card" id="info-prueba-cargada"></div>
+      <div class="label">Nombre del alumno</div>
+      <input type="text" id="nombre-alumno" placeholder="Ej: Juan Pérez">
+      <button class="btn primary" onclick="iniciarCorreccion()">Ingresar respuestas →</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESPUESTAS MANUAL -->
+<div id="screen-respuestas" class="screen">
+  <div class="header">
+    <button class="back-btn" onclick="go('screen-corregir-inicio')">←</button>
+    <h2>Respuestas del alumno</h2>
+  </div>
+  <p style="font-size:13px;color:var(--text2);margin-bottom:12px;" id="alumno-label"></p>
+  <div id="respuestas-container"></div>
+  <button class="btn primary" style="margin-top:8px;" onclick="calcularNota()">Calcular nota ✓</button>
+</div>
+
+<!-- RESULTADO -->
+<div id="screen-resultado" class="screen">
+  <div class="header">
+    <button class="back-btn" onclick="go('screen-corregir-inicio')">←</button>
+    <h2>Resultado</h2>
+  </div>
+  <div class="card" id="resultado-alumno-info"></div>
+  <div class="card">
+    <div id="nota-display"></div>
+    <div class="grid2" style="margin-top:8px;margin-bottom:0;">
+      <div class="stat" style="background:var(--bg2);border-radius:var(--radius);"><div class="num" id="stat-correctas" style="color:var(--green-text);">-</div><div class="sub">Correctas</div></div>
+      <div class="stat" style="background:var(--bg2);border-radius:var(--radius);"><div class="num" id="stat-incorrectas" style="color:var(--red-text);">-</div><div class="sub">Incorrectas</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-title">Detalle por pregunta</div>
+    <div id="detalle-preguntas"></div>
+  </div>
+  <button class="btn" onclick="nuevaCorreccion()">👤 Corregir otro alumno</button>
+  <button class="btn blue" onclick="exportarResultadoIndividual()">⬇ Descargar resultado (Excel)</button>
+  <button class="btn" onclick="go('screen-estadisticas')">📊 Ver estadísticas</button>
+</div>
+
+<!-- ESTADÍSTICAS -->
+<div id="screen-estadisticas" class="screen">
+  <div class="header">
+    <button class="back-btn" onclick="go('screen-home')">←</button>
+    <h2>Estadísticas del curso</h2>
+  </div>
+  <div class="label">Filtrar por prueba</div>
+  <select id="filtro-prueba-stats" onchange="renderEstadisticas()" style="margin-bottom:12px;"></select>
+  <div id="stats-container"></div>
+  <button class="btn blue" onclick="exportarExcel()">⬇ Exportar todo a Excel</button>
+</div>
+
+<!-- HISTORIAL -->
+<div id="screen-historial" class="screen">
+  <div class="header">
+    <button class="back-btn" onclick="go('screen-home')">←</button>
+    <h2>Historial</h2>
+  </div>
+  <button class="btn blue" onclick="exportarExcel()" style="margin-bottom:12px;">⬇ Exportar todo a Excel</button>
+  <div id="historial-container"></div>
+</div>
+
+</div><!-- .app -->
+<script>
+// ===================== STATE =====================
+let pruebas=[],pruebaActual=null,respuestasAlumno=[],nombreAlumnoActual='';
+let resultados=[],ultimoResultado=null;
+let streamQR=null,scanIntervalQR=null;
+let streamOMR=null,omrAnimFrame=null;
+let tabActual='omr';
+let omrRespuestasDetectadas=[];
+
+// ===================== NAVIGATION =====================
+function go(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+  detenerCamaraQR();detenerCamaraOMR();
+  if(id==='screen-historial') renderHistorial();
+  if(id==='screen-corregir-inicio'){renderSelectPruebas();switchTab(tabActual);}
+  if(id==='screen-estadisticas'){renderFiltroStats();renderEstadisticas();}
+}
+
+function switchTab(t){
+  tabActual=t;
+  document.getElementById('tab-omr').className='tab-btn'+(t==='omr'?' active':'');
+  document.getElementById('tab-manual').className='tab-btn'+(t==='manual'?' active':'');
+  document.getElementById('panel-omr').style.display=t==='omr'?'block':'none';
+  document.getElementById('panel-manual').style.display=t==='manual'?'block':'none';
+  if(t!=='omr'){detenerCamaraQR();detenerCamaraOMR();}
+}
+
+// ===================== CREAR PRUEBA =====================
+function renderPauta(){
+  const n=Math.min(40,parseInt(document.getElementById('np-npreguntas').value)||20);
+  document.getElementById('np-npreguntas').value=n;
+  const alts=['A','B','C','D'];
+  let html='';
+  for(let i=1;i<=n;i++){
+    html+=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
+      <span style="min-width:28px;font-weight:600;font-size:14px;">${i}.</span>
+      <select id="pauta-${i}" style="flex:1;margin-bottom:0;">`;
+    alts.forEach(a=>{html+=`<option value="${a}">${a}</option>`;});
+    html+=`</select></div>`;
+  }
+  document.getElementById('pauta-container').innerHTML=html;
+}
+
+function crearPrueba(){
+  const nombre=document.getElementById('np-nombre').value.trim();
+  const asignatura=document.getElementById('np-asignatura').value.trim();
+  const curso=document.getElementById('np-curso').value.trim();
+  const n=parseInt(document.getElementById('np-npreguntas').value);
+  const notaMin=parseFloat(document.getElementById('np-nota-min').value);
+  const notaMax=parseFloat(document.getElementById('np-nota-max').value);
+  if(!nombre){alert('Ingresa el nombre de la prueba.');return;}
+  const pauta=[];
+  for(let i=1;i<=n;i++) pauta.push(document.getElementById('pauta-'+i).value);
+  const id='P'+Date.now();
+  const prueba={id,nombre,asignatura,curso,n,pauta,notaMin,notaMax,fecha:new Date().toLocaleDateString('es-CL')};
+  pruebas.push(prueba);
+  pruebaActual=prueba;
+  guardarDatos();
+  mostrarQR(prueba);
+  go('screen-qr-generado');
+}
+
+function mostrarQR(prueba){
+  document.getElementById('qr-label').textContent='ID: '+prueba.id;
+  document.getElementById('resumen-prueba-creada').innerHTML=`
+    <div style="font-size:15px;font-weight:600;margin-bottom:6px;">${prueba.nombre}</div>
+    <div style="font-size:13px;color:var(--text2);">${prueba.asignatura} · ${prueba.curso}</div>
+    <div style="font-size:13px;color:var(--text2);margin-top:4px;">${prueba.n} preguntas · Aprobación: ${prueba.notaMin.toFixed(1)}</div>`;
+  const out=document.getElementById('qr-output');
+  out.innerHTML='';
+  try{new QRCode(out,{text:prueba.id,width:180,height:180,correctLevel:QRCode.CorrectLevel.M});}catch(e){}
+}
+
+// ===================== IMPRIMIR HOJA OMR =====================
+function imprimirHoja(){
+  if(!pruebaActual) return;
+  const p=pruebaActual;
+  const n=p.n;
+  const alts=['A','B','C','D'];
+  // Calcular filas por columna
+  const porCol=Math.ceil(n/2);
+  // Generar QR como data URL
+  const qrDiv=document.createElement('div');
+  qrDiv.style.position='absolute';qrDiv.style.left='-9999px';
+  document.body.appendChild(qrDiv);
+  let qrDataUrl='';
+  try{
+    new QRCode(qrDiv,{text:p.id,width:100,height:100,correctLevel:QRCode.CorrectLevel.M});
+    setTimeout(()=>{
+      const img=qrDiv.querySelector('img')||qrDiv.querySelector('canvas');
+      if(img) qrDataUrl=img.tagName==='CANVAS'?img.toDataURL():img.src;
+      document.body.removeChild(qrDiv);
+      generarVentanaImpresion(p,n,alts,porCol,qrDataUrl);
+    },300);
+  }catch(e){
+    document.body.removeChild(qrDiv);
+    generarVentanaImpresion(p,n,alts,porCol,'');
+  }
+}
+
+function generarVentanaImpresion(p,n,alts,porCol,qrDataUrl){
+  // Marcadores de esquina para OMR
+  const marker=`<div style="width:18px;height:18px;background:#000;border-radius:2px;flex-shrink:0;"></div>`;
+  // Generar burbujas
+  function colHtml(desde,hasta){
+    let h='';
+    for(let i=desde;i<=hasta&&i<=n;i++){
+      h+=`<div style="display:flex;align-items:center;gap:6px;margin-bottom:7px;">
+        <span style="font-size:11px;font-weight:bold;min-width:18px;text-align:right;">${i}.</span>`;
+      alts.forEach(a=>{
+        h+=`<div style="display:flex;align-items:center;gap:2px;">
+          <div style="width:20px;height:20px;border-radius:50%;border:1.5px solid #000;display:flex;align-items:center;justify-content:center;font-size:9px;">${a}</div>
+        </div>`;
+      });
+      h+=`</div>`;
+    }
+    return h;
+  }
+  const col1=colHtml(1,porCol);
+  const col2=colHtml(porCol+1,n);
+  const html=`<!DOCTYPE html><html><head><meta charset="UTF-8">
+  <title>Hoja OMR — ${p.nombre}</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:Arial,sans-serif;padding:12px;font-size:12px;}
+    @media print{.no-print{display:none!important;}body{padding:8px;}}
+    .sheet{border:1px solid #ccc;padding:10px;position:relative;}
+    .corner{position:absolute;width:14px;height:14px;background:#000;}
+    .tl{top:4px;left:4px;} .tr{top:4px;right:4px;} .bl{bottom:4px;left:4px;} .br{bottom:4px;right:4px;}
+  </style>
+  </head><body>
+  <div class="sheet">
+    <div class="corner tl"></div><div class="corner tr"></div>
+    <div class="corner bl"></div><div class="corner br"></div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;padding:0 20px;">
+      <div>
+        <div style="font-size:13px;font-weight:bold;">${p.nombre}</div>
+        <div style="font-size:11px;color:#555;">${p.asignatura} · ${p.curso}</div>
+        <div style="margin-top:6px;font-size:11px;">Nombre: <span style="border-bottom:1px solid #000;display:inline-block;width:180px;">&nbsp;</span></div>
+        <div style="margin-top:4px;font-size:11px;">Fecha: <span style="border-bottom:1px solid #000;display:inline-block;width:90px;">&nbsp;</span></div>
+      </div>
+      <div style="text-align:center;">
+        ${qrDataUrl?`<img src="${qrDataUrl}" width="80" height="80" alt="QR">`:`<div style="width:80px;height:80px;border:1px solid #ccc;display:flex;align-items:center;justify-content:center;font-size:9px;">QR: ${p.id.slice(-6)}</div>`}
+        <div style="font-size:8px;color:#777;margin-top:2px;">Pauta</div>
+      </div>
+    </div>
+    <div style="border-top:1px solid #ccc;padding-top:8px;padding:8px 20px 0;display:flex;gap:20px;">
+      <div style="flex:1;">${col1}</div>
+      ${col2?`<div style="flex:1;">${col2}</div>`:''}
+    </div>
+    <div style="margin-top:8px;padding:0 20px;font-size:9px;color:#999;">Rellena completamente el círculo de tu respuesta · No uses corrector</div>
+  </div>
+  <button class="no-print" onclick="window.print()" style="margin-top:12px;padding:8px 20px;cursor:pointer;font-size:13px;">🖨 Imprimir</button>
+  </body></html>`;
+  const w=window.open('','_blank');
+  if(w){w.document.write(html);w.document.close();}
+}
+
+// ===================== SCAN QR =====================
+function renderSelectPruebas(){
+  ['select-prueba','select-prueba-omr'].forEach(id=>{
+    const sel=document.getElementById(id);
+    if(!sel) return;
+    sel.innerHTML='<option value="">— Elige una prueba —</option>';
+    pruebas.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.nombre+' — '+p.curso;sel.appendChild(o);});
+  });
+}
+
+async function iniciarCamaraQR(){
+  if(!navigator.mediaDevices){alert('Cámara no disponible. Usa selección manual.');return;}
+  try{
+    streamQR=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});
+    document.getElementById('qr-video').srcObject=streamQR;
+    document.getElementById('video-qr-container').style.display='block';
+    document.getElementById('qr-scan-box').style.display='none';
+    document.getElementById('scan-status').textContent='🔍 Buscando QR...';
+    scanIntervalQR=setInterval(escanearFrameQR,250);
+  }catch(e){alert('No se pudo acceder a la cámara.');}
+}
+
+function escanearFrameQR(){
+  const video=document.getElementById('qr-video');
+  const canvas=document.getElementById('qr-canvas-scan');
+  if(video.readyState!==video.HAVE_ENOUGH_DATA) return;
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(video,0,0,canvas.width,canvas.height);
+  const img=ctx.getImageData(0,0,canvas.width,canvas.height);
+  if(typeof jsQR==='undefined') return;
+  const code=jsQR(img.data,img.width,img.height,{inversionAttempts:'dontInvert'});
+  if(code&&code.data){
+    const prueba=pruebas.find(p=>p.id===code.data);
+    if(prueba){
+      detenerCamaraQR();
+      pruebaActual=prueba;
+      mostrarPaso2(prueba);
+    } else {
+      document.getElementById('scan-status').textContent='⚠️ QR no reconocido.';
+    }
+  }
+}
+
+function detenerCamaraQR(){
+  if(streamQR){streamQR.getTracks().forEach(t=>t.stop());streamQR=null;}
+  if(scanIntervalQR){clearInterval(scanIntervalQR);scanIntervalQR=null;}
+  const vc=document.getElementById('video-qr-container');
+  const qb=document.getElementById('qr-scan-box');
+  if(vc) vc.style.display='none';
+  if(qb) qb.style.display='block';
+}
+
+function seleccionarPruebaOMR(){
+  const id=document.getElementById('select-prueba-omr').value;
+  if(!id) return;
+  pruebaActual=pruebas.find(p=>p.id===id);
+  mostrarPaso2(pruebaActual);
+}
+
+function mostrarPaso2(p){
+  document.getElementById('omr-prueba-info').innerHTML=`
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-size:22px;">✅</span>
+      <div><div style="font-size:14px;font-weight:600;">${p.nombre}</div>
+      <div style="font-size:12px;color:var(--text2);">${p.asignatura} · ${p.curso} · ${p.n} preguntas</div></div>
+    </div>`;
+  document.getElementById('omr-paso1').style.display='none';
+  document.getElementById('omr-paso2').style.display='block';
+  document.getElementById('omr-paso3').style.display='none';
+  document.getElementById('omr-paso4').style.display='none';
+}
+
+function irPaso3(){
+  const nombre=document.getElementById('omr-nombre-alumno').value.trim();
+  if(!nombre){alert('Ingresa el nombre del alumno.');return;}
+  nombreAlumnoActual=nombre;
+  document.getElementById('omr-paso2').style.display='none';
+  document.getElementById('omr-paso3').style.display='block';
+}
+
+function irPaso2Manual(){
+  detenerCamaraOMR();
+  respuestasAlumno=new Array(pruebaActual.n).fill('');
+  renderRespuestas();
+  go('screen-respuestas');
+}
+
+function resetOmrPaso1(){
+  detenerCamaraQR();detenerCamaraOMR();
+  pruebaActual=null;
+  document.getElementById('omr-nombre-alumno').value='';
+  document.getElementById('select-prueba-omr').value='';
+  document.getElementById('omr-paso1').style.display='block';
+  document.getElementById('omr-paso2').style.display='none';
+  document.getElementById('omr-paso3').style.display='none';
+  document.getElementById('omr-paso4').style.display='none';
+}
+
+function resetOmrPaso3(){
+  detenerCamaraOMR();
+  document.getElementById('omr-paso3').style.display='block';
+  document.getElementById('omr-paso4').style.display='none';
+  document.getElementById('omr-start-btn').style.display='block';
+}
+
+// ===================== OMR CAMERA =====================
+async function iniciarCamaraOMR(){
+  if(!navigator.mediaDevices){alert('Cámara no disponible.');return;}
+  try{
+    streamOMR=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:960}}});
+    const video=document.getElementById('omr-video');
+    video.srcObject=streamOMR;
+    video.onloadedmetadata=()=>{
+      const overlay=document.getElementById('omr-overlay');
+      overlay.width=video.videoWidth;overlay.height=video.videoHeight;
+      dibujarGuia();
+    };
+    document.getElementById('video-omr-container').style.display='block';
+    document.getElementById('omr-start-btn').style.display='none';
+    document.getElementById('omr-status').textContent='Encuadra la hoja dentro del área — presiona Capturar';
+    document.getElementById('omr-capture-btn').style.display='block';
+  }catch(e){alert('No se pudo acceder a la cámara.');}
+}
+
+function dibujarGuia(){
+  const overlay=document.getElementById('omr-overlay');
+  const ctx=overlay.getContext('2d');
+  const w=overlay.width,h=overlay.height;
+  ctx.clearRect(0,0,w,h);
+  ctx.strokeStyle='rgba(24,95,165,0.7)';ctx.lineWidth=3;ctx.setLineDash([8,4]);
+  const m=w*0.05;
+  ctx.strokeRect(m,m,w-m*2,h-m*2);
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(24,95,165,0.9)';
+  [[m-6,m-6],[w-m-6,m-6],[m-6,h-m-6],[w-m-6,h-m-6]].forEach(([x,y])=>{
+    ctx.fillRect(x,y,12,12);
+  });
+}
+
+function detenerCamaraOMR(){
+  if(streamOMR){streamOMR.getTracks().forEach(t=>t.stop());streamOMR=null;}
+  if(omrAnimFrame){cancelAnimationFrame(omrAnimFrame);omrAnimFrame=null;}
+  const vc=document.getElementById('video-omr-container');
+  if(vc) vc.style.display='none';
+  document.getElementById('omr-start-btn').style.display='block';
+  document.getElementById('omr-capture-btn').style.display='none';
+}
+
+function capturarOMR(){
+  const video=document.getElementById('omr-video');
+  if(!video||video.readyState<2){alert('Espera a que la cámara esté lista.');return;}
+  const canvas=document.getElementById('omr-canvas');
+  canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(video,0,0);
+  detenerCamaraOMR();
+  document.getElementById('omr-status').textContent='⏳ Procesando...';
+  setTimeout(()=>procesarOMR(canvas),100);
+}
+
+// ===================== OMR PROCESSING =====================
+function procesarOMR(canvas){
+  const p=pruebaActual;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.width,H=canvas.height;
+  const imgData=ctx.getImageData(0,0,W,H);
+
+  // Mostrar preview
+  const preview=document.getElementById('captura-preview');
+  preview.src=canvas.toDataURL('image/jpeg',0.7);
+  preview.style.display='block';
+
+  // Convertir a grayscale
+  const gray=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++){
+    const r=imgData.data[i*4],g=imgData.data[i*4+1],b=imgData.data[i*4+2];
+    gray[i]=Math.round(0.299*r+0.587*g+0.114*b);
+  }
+
+  // Detectar región de burbujas
+  // La hoja tiene: margen ~5%, cabecera ~25% del alto, burbujas en el resto
+  // Con 2 columnas de 4 alternativas
+  const porCol=Math.ceil(p.n/2);
+  const alts=['A','B','C','D'];
+
+  // Región de burbujas estimada (relativa al alto/ancho)
+  // Cabecera ocupa ~28% del alto, burbujas empiezan en 30%
+  // Cada fila ocupa (70% / porCol) del alto
+  // Col1: x de 5% a 50%, Col2: x de 52% a 97%
+  // Dentro de cada col: número ~10% del ancho col, luego 4 burbujas uniformes
+
+  const yStart=0.30;
+  const yEnd=0.95;
+  const rowH=(yEnd-yStart)/porCol;
+
+  const cols=[
+    {xStart:0.05,xEnd:0.48,count:porCol,offset:0},
+    {xStart:0.52,xEnd:0.97,count:p.n-porCol,offset:porCol}
+  ];
+
+  const detected=new Array(p.n).fill('');
+  const confianza=new Array(p.n).fill(0);
+
+  cols.forEach(col=>{
+    if(col.count<=0) return;
+    const colW=col.xEnd-col.xStart;
+    const bubbleAreaStart=col.xStart+colW*0.18; // después del número
+    const bubbleAreaW=colW*0.82;
+    const bubbleW=bubbleAreaW/4;
+
+    for(let r=0;r<col.count;r++){
+      const qi=col.offset+r;
+      const yTop=yStart+r*rowH;
+      const yBot=yTop+rowH;
+      const yCen=(yTop+yBot)/2;
+      const bh=rowH*0.55;
+
+      const densidades=[];
+      for(let a=0;a<4;a++){
+        const xCen=bubbleAreaStart+(a+0.5)*bubbleW;
+        const bw=bubbleW*0.55;
+        // Muestrear pixels en el área de la burbuja
+        const x0=Math.round((xCen-bw/2)*W);
+        const x1=Math.round((xCen+bw/2)*W);
+        const y0=Math.round((yCen-bh/2)*H);
+        const y1=Math.round((yCen+bh/2)*H);
+        let sum=0,count=0;
+        for(let py=Math.max(0,y0);py<Math.min(H,y1);py++){
+          for(let px=Math.max(0,x0);px<Math.min(W,x1);px++){
+            sum+=gray[py*W+px];count++;
+          }
+        }
+        densidades.push(count>0?sum/count:255);
+      }
+
+      // La burbuja más oscura es la marcada
+      const minVal=Math.min(...densidades);
+      const maxVal=Math.max(...densidades);
+      const diff=maxVal-minVal;
+      const idxMin=densidades.indexOf(minVal);
+
+      // Solo detectar si hay contraste suficiente (diff>25)
+      if(diff>25){
+        detected[qi]=alts[idxMin];
+        confianza[qi]=Math.min(100,Math.round((diff/128)*100));
+      } else {
+        detected[qi]=''; // no claro
+        confianza[qi]=0;
+      }
+    }
+  });
+
+  omrRespuestasDetectadas=[...detected];
+  mostrarRevisionOMR(detected,confianza);
+}
+
+function mostrarRevisionOMR(detected,confianza){
+  const p=pruebaActual;
+  const alts=['A','B','C','D'];
+  let html='';
+  for(let i=0;i<p.n;i++){
+    const conf=confianza[i];
+    const confColor=conf>=70?'var(--green)':conf>=40?'#EF9F27':'var(--red)';
+    const confLabel=conf>=70?'Alta':conf>=40?'Media':conf===0?'Sin detectar':'Baja';
+    html+=`<div class="card" style="margin-bottom:8px;padding:10px 1rem;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <span style="font-size:13px;font-weight:600;color:var(--text2);">Pregunta ${i+1}</span>
+        <span style="font-size:11px;color:${confColor};">Confianza: ${confLabel}</span>
+      </div>
+      <div class="alt-btns">`;
+    alts.forEach(a=>{
+      const sel=detected[i]===a?' selected':'';
+      html+=`<button class="alt-btn${sel}" onclick="corregirOMR(${i},'${a}')" id="omralt-${i}-${a}">${a}</button>`;
+    });
+    html+=`</div></div>`;
+  }
+  document.getElementById('omr-respuestas-container').innerHTML=html;
+  document.getElementById('omr-paso3').style.display='none';
+  document.getElementById('omr-paso4').style.display='block';
+  document.getElementById('omr-status').textContent='';
+}
+
+function corregirOMR(q,a){
+  omrRespuestasDetectadas[q]=a;
+  ['A','B','C','D'].forEach(alt=>{
+    const btn=document.getElementById('omralt-'+q+'-'+alt);
+    if(btn) btn.className='alt-btn'+(alt===a?' selected':'');
+  });
+}
+
+function confirmarOMR(){
+  respuestasAlumno=[...omrRespuestasDetectadas];
+  calcularNota();
+}
+
+// ===================== MANUAL =====================
+function seleccionarPruebaManual(){
+  const id=document.getElementById('select-prueba').value;
+  if(!id){document.getElementById('prueba-cargada-manual').style.display='none';return;}
+  pruebaActual=pruebas.find(p=>p.id===id);
+  document.getElementById('info-prueba-cargada').innerHTML=`
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span style="font-size:22px;">✅</span>
+      <div><div style="font-size:14px;font-weight:600;">${pruebaActual.nombre}</div>
+      <div style="font-size:12px;color:var(--text2);">${pruebaActual.asignatura} · ${pruebaActual.curso} · ${pruebaActual.n} preguntas</div></div>
+    </div>`;
+  document.getElementById('prueba-cargada-manual').style.display='block';
+}
+
+function iniciarCorreccion(){
+  const nombre=document.getElementById('nombre-alumno').value.trim();
+  if(!nombre){alert('Ingresa el nombre del alumno.');return;}
+  nombreAlumnoActual=nombre;
+  respuestasAlumno=new Array(pruebaActual.n).fill('');
+  renderRespuestas();
+  go('screen-respuestas');
+}
+
+function renderRespuestas(){
+  const p=pruebaActual;
+  const alts=['A','B','C','D'];
+  let html='';
+  for(let i=0;i<p.n;i++){
+    html+=`<div class="card" style="margin-bottom:8px;">
+      <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:10px;">Pregunta ${i+1}</div>
+      <div class="alt-btns">`;
+    alts.forEach(a=>{
+      const sel=respuestasAlumno[i]===a?' selected':'';
+      html+=`<button class="alt-btn${sel}" onclick="selAlt(${i},'${a}')" id="alt-${i}-${a}">${a}</button>`;
+    });
+    html+=`</div></div>`;
+  }
+  document.getElementById('respuestas-container').innerHTML=html;
+  document.getElementById('alumno-label').textContent='👤 '+nombreAlumnoActual+' · '+pruebaActual.nombre;
+}
+
+function selAlt(q,a){
+  respuestasAlumno[q]=a;
+  ['A','B','C','D'].forEach(alt=>{
+    const btn=document.getElementById('alt-'+q+'-'+alt);
+    if(btn) btn.className='alt-btn'+(alt===a?' selected':'');
+  });
+}
+
+// ===================== CALCULAR NOTA =====================
+function calcularNota(){
+  const p=pruebaActual;
+  const sinR=respuestasAlumno.filter(r=>!r).length;
+  if(sinR>0&&!confirm(`Hay ${sinR} pregunta(s) sin respuesta. ¿Continuar?`)) return;
+  let correctas=0;
+  const detalle=[];
+  for(let i=0;i<p.n;i++){
+    const ok=respuestasAlumno[i]===p.pauta[i];
+    if(ok) correctas++;
+    detalle.push({n:i+1,alumno:respuestasAlumno[i]||'—',pauta:p.pauta[i],correcto:ok});
+  }
+  const pct=correctas/p.n;
+  const nota=calcNota(pct,p.notaMin,p.notaMax);
+  const aprobado=nota>=p.notaMin;
+  const reg={alumno:nombreAlumnoActual,prueba:p.nombre,asignatura:p.asignatura,curso:p.curso,correctas,total:p.n,pct:Math.round(pct*100),nota,aprobado,detalle,fecha:new Date().toLocaleDateString('es-CL'),pruebaId:p.id};
+  resultados.push(reg);ultimoResultado=reg;
+  guardarDatos();
+
+  document.getElementById('resultado-alumno-info').innerHTML=`
+    <div style="font-size:15px;font-weight:600;">${nombreAlumnoActual}</div>
+    <div style="font-size:13px;color:var(--text2);">${p.nombre} · ${p.curso}</div>`;
+  const color=aprobado?'var(--green)':'var(--red)';
+  document.getElementById('nota-display').innerHTML=`
+    <div style="text-align:center;padding:0.5rem 0;">
+      <div style="font-size:13px;color:var(--text2);margin-bottom:4px;">Nota final</div>
+      <div class="nota-grande" style="color:${color};">${nota.toFixed(1)}</div>
+      <span class="pill ${aprobado?'ok':'bad'}">${aprobado?'✓ Aprobado':'✗ Reprobado'}</span>
+    </div>`;
+  document.getElementById('stat-correctas').textContent=correctas;
+  document.getElementById('stat-incorrectas').textContent=p.n-correctas;
+  let dHtml='';
+  detalle.forEach(d=>{
+    dHtml+=`<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:0.5px solid var(--border);">
+      <div class="q-indicator ${d.correcto?'ok':'bad'}">${d.n}</div>
+      <div style="flex:1;font-size:13px;color:var(--text2);">
+        Alumno: <strong style="color:var(--text);">${d.alumno}</strong> · Pauta: <strong style="color:var(--text);">${d.pauta}</strong>
+      </div>
+      <span style="font-size:18px;">${d.correcto?'✓':'✗'}</span>
+    </div>`;
+  });
+  document.getElementById('detalle-preguntas').innerHTML=dHtml;
+  go('screen-resultado');
+}
+
+function calcNota(pct,notaMin,notaMax){
+  const base=1.0,ex=0.6;
+  if(pct<ex) return base+(pct/ex)*(notaMin-base);
+  return notaMin+((pct-ex)/(1-ex))*(notaMax-notaMin);
+}
+
+function nuevaCorreccion(){
+  document.getElementById('nombre-alumno').value='';
+  document.getElementById('omr-nombre-alumno').value='';
+  resetOmrPaso1();
+  go('screen-corregir-inicio');
+}
+
+// ===================== ESTADÍSTICAS =====================
+function renderFiltroStats(){
+  const sel=document.getElementById('filtro-prueba-stats');
+  const cur=sel.value;
+  sel.innerHTML='<option value="todas">Todas las pruebas</option>';
+  pruebas.forEach(p=>{const o=document.createElement('option');o.value=p.id;o.textContent=p.nombre+' — '+p.curso;sel.appendChild(o);});
+  if(cur) sel.value=cur;
+}
+
+function renderEstadisticas(){
+  const filtro=document.getElementById('filtro-prueba-stats').value;
+  const datos=filtro==='todas'?resultados:resultados.filter(r=>r.pruebaId===filtro);
+  const cont=document.getElementById('stats-container');
+  if(datos.length===0){cont.innerHTML='<div style="text-align:center;padding:2rem;color:var(--text2);">Sin datos para mostrar.</div>';return;}
+  const notas=datos.map(r=>r.nota);
+  const prom=notas.reduce((a,b)=>a+b,0)/notas.length;
+  const aprobados=datos.filter(r=>r.aprobado).length;
+  const pctApr=Math.round(aprobados/datos.length*100);
+  const maxN=Math.max(...notas),minN=Math.min(...notas);
+  const dist=[0,0,0,0,0,0,0];
+  notas.forEach(n=>{const i=Math.min(6,Math.max(0,Math.floor(n)-1));dist[i]++;});
+  const maxDist=Math.max(...dist,1);
+  let html=`<div class="grid2">
+    <div class="stat" style="background:var(--bg2);border-radius:var(--radius);"><div class="num">${prom.toFixed(1)}</div><div class="sub">Promedio</div></div>
+    <div class="stat" style="background:var(--bg2);border-radius:var(--radius);"><div class="num" style="color:${pctApr>=60?'var(--green-text)':'var(--red-text)'}">${pctApr}%</div><div class="sub">Aprobación</div></div>
+    <div class="stat" style="background:var(--bg2);border-radius:var(--radius);"><div class="num" style="color:var(--green-text);">${maxN.toFixed(1)}</div><div class="sub">Nota más alta</div></div>
+    <div class="stat" style="background:var(--bg2);border-radius:var(--radius);"><div class="num" style="color:var(--red-text);">${minN.toFixed(1)}</div><div class="sub">Nota más baja</div></div>
+  </div>
+  <div class="card"><div class="section-title">Distribución de notas</div>`;
+  const colores=['var(--red)','var(--red)','var(--red)','var(--green)','var(--green)','var(--green)','var(--green)'];
+  for(let i=0;i<7;i++){
+    const pct2=Math.round(dist[i]/maxDist*100);
+    html+=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+      <span style="font-size:13px;font-weight:700;min-width:18px;">${i+1}</span>
+      <div class="bar-bg" style="flex:1;"><div class="bar-fill" style="width:${pct2}%;background:${colores[i]};"></div></div>
+      <span style="font-size:13px;color:var(--text2);min-width:20px;text-align:right;">${dist[i]}</span>
+    </div>`;
+  }
+  html+=`</div><div class="card"><div class="section-title">Ranking de alumnos</div>`;
+  [...datos].sort((a,b)=>b.nota-a.nota).forEach((r,i)=>{
+    html+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:0.5px solid var(--border);">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span style="font-size:13px;font-weight:600;color:var(--text2);min-width:22px;">${i+1}</span>
+        <span style="font-size:14px;">${r.alumno}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <span style="font-size:16px;font-weight:700;color:${r.aprobado?'var(--green)':'var(--red)'};">${r.nota.toFixed(1)}</span>
+        <span class="pill ${r.aprobado?'ok':'bad'}" style="font-size:11px;">${r.aprobado?'Apr':'Rep'}</span>
+      </div>
+    </div>`;
+  });
+  html+=`</div>`;
+  cont.innerHTML=html;
+}
+
+// ===================== EXCEL =====================
+function exportarExcel(){
+  if(resultados.length===0){alert('No hay resultados para exportar.');return;}
+  const wb=XLSX.utils.book_new();
+  const resumen=[['Alumno','Prueba','Asignatura','Curso','Correctas','Total','% Logro','Nota','Estado','Fecha']];
+  resultados.forEach(r=>{resumen.push([r.alumno,r.prueba,r.asignatura,r.curso,r.correctas,r.total,r.pct+'%',parseFloat(r.nota.toFixed(1)),r.aprobado?'Aprobado':'Reprobado',r.fecha]);});
+  const ws1=XLSX.utils.aoa_to_sheet(resumen);
+  ws1['!cols']=[{wch:22},{wch:26},{wch:14},{wch:12},{wch:10},{wch:8},{wch:10},{wch:8},{wch:12},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,ws1,'Resultados');
+  const porPrueba={};
+  resultados.forEach(r=>{if(!porPrueba[r.prueba]) porPrueba[r.prueba]=[];porPrueba[r.prueba].push(r);});
+  Object.entries(porPrueba).forEach(([nombre,datos])=>{
+    const notas=datos.map(d=>d.nota);
+    const prom=notas.reduce((a,b)=>a+b,0)/notas.length;
+    const apr=datos.filter(d=>d.aprobado).length;
+    const stats=[['Prueba',nombre],['N° alumnos',datos.length],['Promedio',parseFloat(prom.toFixed(1))],['Aprobados',apr],['Reprobados',datos.length-apr],['% Aprobación',Math.round(apr/datos.length*100)+'%'],['Nota máxima',parseFloat(Math.max(...notas).toFixed(1))],['Nota mínima',parseFloat(Math.min(...notas).toFixed(1))]];
+    const wsN=XLSX.utils.aoa_to_sheet(stats);
+    XLSX.utils.book_append_sheet(wb,wsN,nombre.substring(0,28).replace(/[\\\/\*\?\[\]]/g,''));
+  });
+  XLSX.writeFile(wb,'resultados_pruebas.xlsx');
+}
+
+function exportarResultadoIndividual(){
+  if(!ultimoResultado) return;
+  const r=ultimoResultado;
+  const wb=XLSX.utils.book_new();
+  const datos=[['Alumno',r.alumno],['Prueba',r.prueba],['Curso',r.curso],['Nota',parseFloat(r.nota.toFixed(1))],['Estado',r.aprobado?'Aprobado':'Reprobado'],['Correctas',r.correctas],['Total',r.total],['% Logro',r.pct+'%'],['Fecha',r.fecha],[],['N° Pregunta','Resp. alumno','Resp. correcta','Resultado']];
+  r.detalle.forEach(d=>{datos.push([d.n,d.alumno,d.pauta,d.correcto?'Correcto':'Incorrecto']);});
+  const ws=XLSX.utils.aoa_to_sheet(datos);
+  ws['!cols']=[{wch:14},{wch:14},{wch:16},{wch:12}];
+  XLSX.utils.book_append_sheet(wb,ws,r.alumno.substring(0,28));
+  XLSX.writeFile(wb,'resultado_'+r.alumno.replace(/\s/g,'_')+'.xlsx');
+}
+
+// ===================== HISTORIAL =====================
+function renderHistorial(){
+  const cont=document.getElementById('historial-container');
+  if(resultados.length===0){cont.innerHTML='<div style="text-align:center;padding:2rem;color:var(--text2);">Aún no hay correcciones registradas.</div>';return;}
+  let html='';
+  [...resultados].reverse().forEach(r=>{
+    const color=r.aprobado?'var(--green)':'var(--red)';
+    html+=`<div class="card" style="margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+        <div>
+          <div style="font-size:14px;font-weight:600;">${r.alumno}</div>
+          <div style="font-size:12px;color:var(--text2);">${r.prueba} · ${r.curso}</div>
+          <div style="font-size:12px;color:var(--text2);margin-top:2px;">${r.correctas}/${r.total} · ${r.pct}% logro · ${r.fecha}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:24px;font-weight:700;color:${color};">${r.nota.toFixed(1)}</div>
+          <span class="pill ${r.aprobado?'ok':'bad'}" style="font-size:11px;">${r.aprobado?'Aprobado':'Reprobado'}</span>
+        </div>
+      </div>
+    </div>`;
+  });
+  cont.innerHTML=html;
+}
+
+// ===================== LOCALSTORAGE =====================
+function guardarDatos(){
+  try{localStorage.setItem('altair_pruebas',JSON.stringify(pruebas));localStorage.setItem('altair_resultados',JSON.stringify(resultados));}catch(e){}
+}
+function cargarDatos(){
+  try{
+    const p=localStorage.getItem('altair_pruebas');
+    const r=localStorage.getItem('altair_resultados');
+    if(p) pruebas=JSON.parse(p);
+    if(r) resultados=JSON.parse(r);
+  }catch(e){}
+}
+function borrarTodo(){
+  if(!confirm('¿Borrar TODAS las pruebas y correcciones?\nEsta acción no se puede deshacer.')) return;
+  pruebas=[];resultados=[];ultimoResultado=null;
+  guardarDatos();
+  alert('✓ Datos borrados.');
+  go('screen-home');
+}
+
+cargarDatos();
+renderPauta();
+</script>
+</body>
+</html>
